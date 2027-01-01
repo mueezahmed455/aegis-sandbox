@@ -1,0 +1,6 @@
+[package]
+name = "aegis-sandbox"
+version = "0.1.0"
+edition = "2024"
+description = "Deterministic deny-by-default capability policy and host-isolation core in pure Rust std"
+license = "MIT"
