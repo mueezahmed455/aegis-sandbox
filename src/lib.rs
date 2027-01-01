@@ -1,3 +1,5 @@
+pub mod wasm_vm;
+
 use std::fmt;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -57,6 +59,11 @@ pub enum Trap {
         used: usize,
         limit: usize,
     },
+    MemoryOutOfBounds {
+        address: u64,
+        size: usize,
+        memory_len: usize,
+    },
 }
 
 impl Trap {
@@ -64,6 +71,7 @@ impl Trap {
         match self {
             Self::OutOfFuel => "out_of_fuel",
             Self::OutOfMemory { .. } => "out_of_memory",
+            Self::MemoryOutOfBounds { .. } => "memory_out_of_bounds",
         }
     }
 }
@@ -79,6 +87,14 @@ impl fmt::Display for Trap {
             } => write!(
                 f,
                 "trap: out of memory (requested {requested}, used {used}, limit {limit})"
+            ),
+            Self::MemoryOutOfBounds {
+                address,
+                size,
+                memory_len,
+            } => write!(
+                f,
+                "trap: memory out of bounds (address {address}, size {size}, memory_len {memory_len})"
             ),
         }
     }
@@ -202,6 +218,20 @@ impl SandboxHost {
 
     pub fn memory_used(&self) -> usize {
         self.memory_used
+    }
+
+    pub fn max_memory_bytes(&self) -> usize {
+        self.manifest.max_memory_bytes
+    }
+
+    pub fn trap(&mut self, call: &str, target: impl Into<String>, trap: Trap) -> SandboxError {
+        let target = target.into();
+        if let Err(err) = self.ensure_running(call, &target) {
+            return err;
+        }
+        self.exit_status = ExitStatus::Trapped(trap.clone());
+        self.record(call, target, Decision::Trap, trap.to_string());
+        SandboxError::Trap(trap)
     }
 
     pub fn exit_status(&self) -> &ExitStatus {
